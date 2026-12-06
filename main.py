@@ -10,11 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from kite import generate_session
 import models # Ensure all models are registered for Base.metadata.create_all
 from models import User, UserStat  # Models to be created in DB when API starts
-from scheduler import (
-    is_leetcode_solved_today,
-    schedule_daily_check,
-    check_dsa_completion,
-)
+from scheduler import schedule_daily_check
 from sqlalchemy.orm import Session
 from leetcode.load_questions import leetcode_data_router
 from routes import daily, user, leaderboard, auth, problems
@@ -117,14 +113,6 @@ async def zerodha_callback(
     )
 
     return response
-
-
-@app.get("/test")
-async def test(db: Session = Depends(get_db)):
-    user = db.query(User).first()
-    if user:
-        check_dsa_completion(user, db)
-    # is_leetcode_solved_today()
 
 
 app.include_router(leetcode_data_router, prefix="/leetcode")
