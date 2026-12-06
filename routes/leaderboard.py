@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
+from ratelimit import limiter
 from sqlalchemy.orm import Session
 from database import get_db
 from models import User, UserStat
@@ -8,7 +9,8 @@ from typing import List
 router = APIRouter(prefix="/leaderboard", tags=["Leaderboard"])
 
 @router.get("/", response_model=LeaderboardResponse)
-def get_leaderboard(db: Session = Depends(get_db)):
+@limiter.limit("30/minute")
+def get_leaderboard(request: Request, db: Session = Depends(get_db)):
     # Join UserStat with User to get names and public_id
     # Sort by total_xp descending
     results = (
