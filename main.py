@@ -29,6 +29,9 @@ if not zerodha_id:
     exit(-1)
 
 from security import encrypt_token, decrypt_token
+from ratelimit import limiter
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 # Ensure DB tables are created
 try:
     Base.metadata.create_all(bind=engine)
@@ -41,6 +44,10 @@ ENVIRONMENT = os.getenv("ENVIRONMENT", "development")
 IS_PROD = ENVIRONMENT == "production"
 
 app = FastAPI(lifespan=lifespan)
+
+# Rate limiting (SlowAPI)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.add_middleware(
     CORSMiddleware,
@@ -58,7 +65,8 @@ app.add_middleware(
 schedule_daily_check()
 
 @app.get("/")
-async def root():
+@limiter.limit("60/minute")
+async def root(request: Request):
     return {"message": "Welcome to the GamLeet API!"}
 
 
