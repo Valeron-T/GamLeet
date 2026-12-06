@@ -1,3 +1,7 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
 from cryptography.fernet import Fernet
 from fastapi.responses import RedirectResponse
 from database import SessionLocal, Base, engine
@@ -23,9 +27,14 @@ import os
 
 load_dotenv()
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+
 zerodha_id = os.getenv("ZERODHA_ID")
 if not zerodha_id:
-    print("Zerodha id not found!")
+    logger.info("Zerodha id not found!")
     exit(-1)
 
 from security import encrypt_token, decrypt_token
@@ -33,7 +42,7 @@ from security import encrypt_token, decrypt_token
 try:
     Base.metadata.create_all(bind=engine)
 except Exception as e:
-    print(f"Error creating database tables: {e}")
+    logger.error(f"Error creating database tables: {e}")
 
 # Environment Settings
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
@@ -84,7 +93,7 @@ async def zerodha_callback(
     try:
         session = generate_session(api_key, api_secret, request_token)
     except Exception as e:
-        print(f"Failed to generate Zerodha session: {e}")
+        logger.error(f"Failed to generate Zerodha session: {e}")
         raise HTTPException(400, f"Zerodha login failed: {str(e)}")
 
     encrypted_token = encrypt_token(session["access_token"])
