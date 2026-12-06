@@ -1,3 +1,7 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
 from datetime import datetime
 import os
 import pytz
@@ -111,7 +115,7 @@ def is_leetcode_solved_today(
             return False
 
         except Exception as e:
-            print(f"Error checking daily problem status: {e}")
+            logger.error(f"Error checking daily problem status: {e}")
             return False
 
     # Fallback to generic "any submission made today" logic
@@ -143,7 +147,7 @@ def is_leetcode_solved_today(
         )
         data = response.json().get("data", {})
     except Exception as e:
-        print(f"Error checking if LeetCode activity today: {e}")
+        logger.error(f"Error checking if LeetCode activity today: {e}")
         return False
     if not data or not data.get("recentSubmissionList"):
         return False
@@ -203,7 +207,7 @@ def get_problems_status(slugs: list[str], username: str = None, session: str = N
         )
         data = response.json().get("data", {}).get("recentSubmissionList", [])
     except Exception as e:
-        print(f"Error fetching LeetCode status: {e}")
+        logger.error(f"Error fetching LeetCode status: {e}")
         return {slug: "unattempted" for slug in slugs}
 
     # Evaluation time (3:30 PM today or yesterday)
@@ -289,7 +293,7 @@ async def get_problems_status_async(
     except Exception as e:
         import traceback
 
-        print(f"Error fetching LeetCode status async: {e}")
+        logger.error(f"Error fetching LeetCode status async: {e}")
         traceback.print_exc()
         return {slug: "unattempted" for slug in slugs}
 
@@ -354,7 +358,7 @@ def fetch_daily_problem():
         )
         response.raise_for_status()
     except Exception as e:
-        print(f"Error fetching daily problem: {e}")
+        logger.error(f"Error fetching daily problem: {e}")
         return {
             "link": "https://leetcode.com/problemset/all/",
             "slug": None,
@@ -472,7 +476,7 @@ async def fetch_recent_submissions(
             )
             data = response.json().get("data", {}).get("recentSubmissionList", [])
         except Exception as e:
-            print(f"Error fetching recent submissions: {e}")
+            logger.error(f"Error fetching recent submissions: {e}")
             return []
 
     submissions = []
@@ -601,7 +605,7 @@ async def fetch_all_submissions(
                 page = submission_list.get("submissions") or []
                 has_next = submission_list.get("hasNext")
             except Exception as e:
-                print(f"Error fetching submission history: {e}")
+                logger.error(f"Error fetching submission history: {e}")
                 break
 
             if not page:
@@ -786,21 +790,21 @@ async def fetch_solved_problem_progress(
                     json=json_data,
                 )
                 if response.status_code != 200:
-                    print(
+                    logger.error(
                         f"Progress metadata fetch failed: status={response.status_code} page={skip // page_size + 1}"
                     )
                     break
 
                 payload = response.json()
                 if payload.get("errors"):
-                    print(
+                    logger.error(
                         f"Progress metadata GraphQL errors on page {skip // page_size + 1}: {payload.get('errors')}"
                     )
 
                 data = payload.get("data", {})
                 progress = data.get("userProgressQuestionList")
             except Exception as e:
-                print(f"Error in progress metadata fetch: {e}")
+                logger.error(f"Error in progress metadata fetch: {e}")
                 break
 
             if progress is None:
@@ -829,7 +833,7 @@ async def fetch_solved_problem_progress(
                 break
 
         if not progress_rows:
-            print("userProgressQuestionList API failed or returned empty. Falling back to recentAcSubmissionList...")
+            logger.error("userProgressQuestionList API failed or returned empty. Falling back to recentAcSubmissionList...")
             fallback_slugs = await _fetch_via_recent_ac(client, base_headers, username)
             progress_rows = [
                 {
@@ -842,7 +846,7 @@ async def fetch_solved_problem_progress(
                 for slug in fallback_slugs
             ]
         else:
-            print(f"LeetCode progress API: {len(progress_rows)} solved problems fetched")
+            logger.info(f"LeetCode progress API: {len(progress_rows)} solved problems fetched")
 
         progress_rows.sort(
             key=lambda row: _parse_leetcode_timestamp(row.get("lastSubmittedAt")),
@@ -878,7 +882,7 @@ async def _fetch_via_recent_ac(
         if data is None:
             data = []
     except Exception as e:
-        print(f"Error in recentAcSubmissionList fallback: {e}")
+        logger.error(f"Error in recentAcSubmissionList fallback: {e}")
         return []
 
     # Deduplicate
