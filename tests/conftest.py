@@ -15,9 +15,11 @@ from sqlalchemy.orm import sessionmaker
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Test-only environment, set before any application module is imported.
-os.environ.setdefault(
-    "ENCRYPTION_KEY", "_FFBq8KpDISOb51AInKx6VhGojBBI2s4FyEUwEiYlZc="
-)
+# The encryption key is generated at runtime: never commit a literal key,
+# even a throwaway one, since secret scanners flag anything in Fernet format.
+from cryptography.fernet import Fernet  # noqa: E402
+
+os.environ.setdefault("ENCRYPTION_KEY", Fernet.generate_key().decode())
 os.environ.setdefault("SQLALCHEMY_DATABASE_URL", "sqlite:///:memory:")
 os.environ.setdefault("RESEND_API_KEY", "test-key")
 os.environ.setdefault("ZERODHA_ID", "test-zerodha")
