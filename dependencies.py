@@ -1,3 +1,5 @@
+import secrets
+
 from fastapi import Header, HTTPException, status, Cookie, Depends
 import redis.asyncio as redis
 from contextlib import asynccontextmanager
@@ -36,8 +38,9 @@ def get_current_user(
 
 
 def verify_admin_access(x_api_key: str = Header(None)):
-    if x_api_key != os.getenv("X_API_KEY"):
-         raise HTTPException(
+    expected = os.getenv("X_API_KEY")
+    if not expected or not x_api_key or not secrets.compare_digest(x_api_key, expected):
+        raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid Admin API key",
         )
