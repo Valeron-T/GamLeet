@@ -1,3 +1,5 @@
+import secrets
+
 from fastapi import Header, HTTPException, status, Cookie, Depends
 import redis.asyncio as redis
 from contextlib import asynccontextmanager
@@ -10,6 +12,7 @@ from models import User
 
 from datetime import datetime
 from models import User, UserSession
+from security import hash_session_token
 
 def get_current_user(
     session_token: str | None = Cookie(None),
@@ -18,9 +21,9 @@ def get_current_user(
     if not session_token:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
-    # Verify session in database
+    # Verify session in database (tokens are stored hashed at rest)
     session = db.query(UserSession).filter(
-        UserSession.session_token == session_token,
+        UserSession.session_token == hash_session_token(session_token),
         UserSession.expires_at > datetime.now()
     ).first()
 
@@ -36,8 +39,9 @@ def get_current_user(
 
 
 def verify_admin_access(x_api_key: str = Header(None)):
-    if x_api_key != os.getenv("X_API_KEY"):
-         raise HTTPException(
+    expected = os.getenv("X_API_KEY")
+    if not expected or not x_api_key or not secrets.compare_digest(x_api_key, expected):
+        raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid Admin API key",
         )

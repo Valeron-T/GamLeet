@@ -13,6 +13,7 @@ from models import User, UserStat, UserInventory, UserSession
 from dependencies import get_current_user
 from schemas.user_stats import UserStatsResponse
 from ratelimit import limiter
+from security import hash_session_token
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -91,7 +92,7 @@ async def google_login(request: Request, response: Response, db: Session = Depen
         
         new_session = UserSession(
             user_id=user.id,
-            session_token=session_token,
+            session_token=hash_session_token(session_token),
             expires_at=expires_at
         )
         db.add(new_session)
@@ -153,7 +154,7 @@ async def dev_login(request: Request, response: Response, db: Session = Depends(
     
     new_session = UserSession(
         user_id=user.id,
-        session_token=session_token,
+        session_token=hash_session_token(session_token),
         expires_at=expires_at
     )
     db.add(new_session)
@@ -174,7 +175,7 @@ async def dev_login(request: Request, response: Response, db: Session = Depends(
 async def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     session_token = request.cookies.get("session_token")
     if session_token:
-        db.query(UserSession).filter(UserSession.session_token == session_token).delete()
+        db.query(UserSession).filter(UserSession.session_token == hash_session_token(session_token)).delete()
         db.commit()
 
     response.delete_cookie("session_token")

@@ -1,3 +1,7 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
 from cryptography.fernet import Fernet
 from fastapi.responses import RedirectResponse
 from database import SessionLocal, Base, engine
@@ -10,11 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from kite import generate_session
 import models # Ensure all models are registered for Base.metadata.create_all
 from models import User, UserStat  # Models to be created in DB when API starts
-from scheduler import (
-    is_leetcode_solved_today,
-    schedule_daily_check,
-    check_dsa_completion,
-)
+from scheduler import schedule_daily_check
 from sqlalchemy.orm import Session
 from leetcode.load_questions import leetcode_data_router
 from routes import daily, user, leaderboard, auth, problems
@@ -23,9 +23,14 @@ import os
 
 load_dotenv()
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+
 zerodha_id = os.getenv("ZERODHA_ID")
 if not zerodha_id:
-    print("Zerodha id not found!")
+    logger.info("Zerodha id not found!")
     exit(-1)
 
 from security import encrypt_token, decrypt_token
@@ -36,7 +41,7 @@ from slowapi.errors import RateLimitExceeded
 try:
     Base.metadata.create_all(bind=engine)
 except Exception as e:
-    print(f"Error creating database tables: {e}")
+    logger.error(f"Error creating database tables: {e}")
 
 # Environment Settings
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
@@ -92,7 +97,7 @@ async def zerodha_callback(
     try:
         session = generate_session(api_key, api_secret, request_token)
     except Exception as e:
-        print(f"Failed to generate Zerodha session: {e}")
+        logger.error(f"Failed to generate Zerodha session: {e}")
         raise HTTPException(400, f"Zerodha login failed: {str(e)}")
 
     encrypted_token = encrypt_token(session["access_token"])
@@ -125,14 +130,6 @@ async def zerodha_callback(
     )
 
     return response
-
-
-@app.get("/test")
-async def test(db: Session = Depends(get_db)):
-    user = db.query(User).first()
-    if user:
-        check_dsa_completion(user, db)
-    # is_leetcode_solved_today()
 
 
 app.include_router(leetcode_data_router, prefix="/leetcode")
