@@ -35,6 +35,57 @@ GamLeet weaponizes your greed against your laziness.
 - **Caching**: Redis (for session & stat caching)
 - **Broker Integration**: Zerodha Kite Connect API
 - **Email**: Resend API
+- **Frontend**: React + TypeScript SPA — [GamLeet-UI](https://github.com/Valeron-T/GamLeet-UI)
+
+---
+
+## 📸 Screenshots
+
+<!-- TODO: replace these placeholder paths with real screenshots -->
+| Dashboard | Daily Problems | Leaderboard |
+| --- | --- | --- |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Daily problems](docs/screenshots/problems.png) | ![Leaderboard](docs/screenshots/leaderboard.png) |
+
+Live at [gamleet.valeron.me](https://gamleet.valeron.me) (sign in with Google).
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    UI["React + TS SPA<br/>gamleet.valeron.me"] -->|HTTPS| T["Traefik<br/>TLS (Let's Encrypt)"]
+    T --> API["FastAPI backend<br/>gamleet-api.valeron.me"]
+    API --> PG[("PostgreSQL")]
+    API --> RD[("Redis")]
+    API --> LC["LeetCode GraphQL API"]
+    API --> KITE["Zerodha Kite Connect<br/>(real orders)"]
+    API --> MAIL["Resend<br/>(penalty &amp; nudge emails)"]
+    CI["GitHub Actions"] -->|"arm64 image on push to main"| GHCR["GHCR"]
+    GHCR -->|"docker compose pull"| VPS["Single VPS"]
+```
+
+---
+
+## 🚀 Running in Production
+
+Self-hosted on a single small VPS:
+
+- **Reverse proxy**: Traefik terminates TLS (Let's Encrypt) and routes `gamleet-api.valeron.me` to the API container over a shared external Docker network.
+- **CI/CD**: GitHub Actions runs the test suite, then builds and pushes a linux/arm64 image to GHCR on every push to `main`; the VPS updates with `docker compose pull && docker compose up -d`.
+- **Resource limits**: every service is memory-capped (`api` 192m, `postgres` 128m, `redis` 48m) and health-checked; Postgres is tuned for low RAM (`shared_buffers=32MB`, `work_mem=2MB`, `max_connections=20`).
+- **Secrets**: Zerodha credentials and access tokens are Fernet-encrypted at rest; session tokens are stored as SHA-256 hashes and expire server-side.
+
+---
+
+## ✅ Testing
+
+```bash
+pip install -r requirements.txt pytest
+pytest -q
+```
+
+The suite covers the reward/penalty core (curated-problem rewards, the daily-problem bonus, streak and life-refill logic, every penalty mode, and streak freezes) with all LeetCode/Zerodha network helpers mocked.
 
 ---
 
