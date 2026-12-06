@@ -12,6 +12,7 @@ from database import get_db
 from models import User, UserStat, UserInventory, UserSession
 from dependencies import get_current_user
 from schemas.user_stats import UserStatsResponse
+from ratelimit import limiter
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -39,6 +40,7 @@ def initialize_user_data(db: Session, user: User):
 IS_PROD = os.getenv("ENVIRONMENT") == "production"
 
 @router.post("/google")
+@limiter.limit("10/minute")
 async def google_login(request: Request, response: Response, db: Session = Depends(get_db)):
     """
     Verifies Google ID token and creates/retrieves user.
@@ -113,6 +115,7 @@ async def google_login(request: Request, response: Response, db: Session = Depen
         raise HTTPException(status_code=401, detail="Invalid Google Token")
 
 @router.post("/dev-login")
+@limiter.limit("10/minute")
 async def dev_login(request: Request, response: Response, db: Session = Depends(get_db)):
     """
     Simple login for Development/Self-Hosted mode.
@@ -187,4 +190,3 @@ async def get_current_user_info(user: User = Depends(get_current_user)):
         "provider": user.oauth_provider,
         "has_completed_walkthrough": user.has_completed_walkthrough
     }
-
