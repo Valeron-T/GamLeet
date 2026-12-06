@@ -10,6 +10,7 @@ from models import User
 
 from datetime import datetime
 from models import User, UserSession
+from security import hash_session_token
 
 def get_current_user(
     session_token: str | None = Cookie(None),
@@ -18,9 +19,9 @@ def get_current_user(
     if not session_token:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
-    # Verify session in database
+    # Verify session in database (tokens are stored hashed at rest)
     session = db.query(UserSession).filter(
-        UserSession.session_token == session_token,
+        UserSession.session_token == hash_session_token(session_token),
         UserSession.expires_at > datetime.now()
     ).first()
 
