@@ -1,3 +1,7 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
 from fastapi import APIRouter, Depends, HTTPException, Header, status, Query
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
@@ -44,7 +48,7 @@ async def fetch_and_cache_margins(user, redis):
         await redis.set(cache_key, json.dumps(margins), ex=3600)
         return margins
     except Exception as e:
-        print(f"Error fetching margins for user {user.id}: {e}")
+        logger.error(f"Error fetching margins for user {user.id}: {e}")
         return {"equity": {"available": {"live_balance": 0}}, "error": str(e)}
 
 def extract_wallet_balance(margins):
