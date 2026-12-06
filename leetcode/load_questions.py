@@ -1,3 +1,7 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
 import random
 import time
 import requests
@@ -159,7 +163,7 @@ async def load_leetcode_questions(db: Session = Depends(get_db)):
             paid_only = question.get("paidOnly")
             difficulty = question.get("difficulty")
             topics = ", ".join(tag.get("name") for tag in question.get("topicTags", []))
-            print(
+            logger.info(
                 f"ID: {question_id}-{difficulty}, TitleSlug: {title_slug}, AccRate: {acc_rate}, PaidOnly: {paid_only}, Topics: {topics}"
             )
 
