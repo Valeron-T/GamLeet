@@ -12,3 +12,4 @@ uvicorn
 cryptography
 requests
 google-auth
+slowapi
