@@ -1,3 +1,7 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
 from database import engine, SessionLocal
 from sqlalchemy import text
 
@@ -24,7 +28,7 @@ def add_columns():
             pass
         
         conn.commit()
-        print("Finished updating DB columns")
+        logger.info("Finished updating DB columns")
 
 if __name__ == "__main__":
     add_columns()
