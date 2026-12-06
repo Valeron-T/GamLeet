@@ -1,3 +1,7 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
 import schedule
 import time
 from threading import Thread
@@ -16,13 +20,13 @@ from models import User, UserStat
 resend.api_key = os.getenv("RESEND_API_KEY")
 
 def check_all_users_dsa(db: Session):
-    print("Running daily DSA completion check for all users...")
+    logger.info("Running daily DSA completion check for all users...")
     users = db.query(User).all()
     for user in users:
         try:
             check_dsa_completion(user, db)
         except Exception as e:
-            print(f"Error checking DSA completion for user {user.id}: {e}")
+            logger.error(f"Error checking DSA completion for user {user.id}: {e}")
 
 def check_dsa_completion(user: User, db: Session):
     stats = db.query(UserStat).filter(UserStat.user_id == user.id).first()
@@ -67,7 +71,7 @@ def check_dsa_completion(user: User, db: Session):
             ).first()
             
             if not already_rewarded:
-                print(f"User {user.id} completed curated problem {slug} ({difficulty}). Granting rewards.")
+                logger.info(f"User {user.id} completed curated problem {slug} ({difficulty}). Granting rewards.")
                 # Map difficulty to lowercase for lookup
                 lookup_diff = difficulty.lower()
                 rewards = reward_config.get(lookup_diff, {"coins": 0, "xp": 0})
@@ -80,9 +84,9 @@ def check_dsa_completion(user: User, db: Session):
                     completion = QuestionCompletion(user_id=user.id, question_id=question_id)
                     db.add(completion)
                     rewards_granted = True
-                    print(f"Rewards granted for {slug}: +{rewards['coins']} GC, +{rewards['xp']} XP")
+                    logger.info(f"Rewards granted for {slug}: +{rewards['coins']} GC, +{rewards['xp']} XP")
                 else:
-                    print(f"Warning: No rewards config found for difficulty: {difficulty}")
+                    logger.warning(f"Warning: No rewards config found for difficulty: {difficulty}")
 
     # --- Daily Problem Check ---
     from helpers.leetcode import fetch_daily_problem
@@ -116,7 +120,7 @@ def check_dsa_completion(user: User, db: Session):
             ).first()
 
              if not already_rewarded_daily:
-                print(f"User {user.id} completed DAILY problem {daily_slug}. Granting 30 GC Bonus.")
+                logger.info(f"User {user.id} completed DAILY problem {daily_slug}. Granting 30 GC Bonus.")
                 stats.gamcoins += 30
                 stats.total_xp += 150 # Bonus XP? Let's give some.
 
@@ -137,7 +141,7 @@ def check_dsa_completion(user: User, db: Session):
             return
 
         from datetime import timedelta
-        print(f"DSA solved today. Updating streak stats for user {user.id}")
+        logger.info(f"DSA solved today. Updating streak stats for user {user.id}")
         
         # Streak increment logic using submissions
         from helpers.leetcode import recalculate_user_streak
@@ -185,7 +189,7 @@ def check_dsa_completion(user: User, db: Session):
         ).first()
 
         if freeze:
-            print(f"User {user.id} missed DSA but has a Streak Freeze! Consuming one.")
+            logger.info(f"User {user.id} missed DSA but has a Streak Freeze! Consuming one.")
             freeze.quantity -= 1
             # We don't delete if quantity > 0, SQLAlchemy handles the update
             db.commit()
@@ -198,7 +202,7 @@ def check_dsa_completion(user: User, db: Session):
 
 def execute_zerodha_penalty(user, db: Session):
     if not user.access_token or not user.zerodha_api_key:
-        print(f"User {user.id} has no Zerodha credentials set. Skipping penalty.")
+        logger.info(f"User {user.id} has no Zerodha credentials set. Skipping penalty.")
         return
 
     from kite import get_kite_client
@@ -232,10 +236,10 @@ def execute_zerodha_penalty(user, db: Session):
         if quantity < 1:
             quantity = 1
             
-        print(f"Penalty calculation: Stock={chosen_stock}, LTP={ltp}, Risk={risk_amount}, Qty={quantity}")
+        logger.info(f"Penalty calculation: Stock={chosen_stock}, LTP={ltp}, Risk={risk_amount}, Qty={quantity}")
         
     except Exception as e:
-        print(f"Error fetching quote for {chosen_stock}: {e}. Defaulting to Qty=1")
+        logger.error(f"Error fetching quote for {chosen_stock}: {e}. Defaulting to Qty=1")
         quantity = 1
 
     try:
@@ -249,12 +253,12 @@ def execute_zerodha_penalty(user, db: Session):
             product=kite_client.PRODUCT_CNC,
             validity=kite_client.VALIDITY_DAY,
         )
-        print(f"Penalty order placed for user {user.id}. Order ID: {order_id}")
+        logger.info(f"Penalty order placed for user {user.id}. Order ID: {order_id}")
         if user.email and getattr(user, "email_notifications", 1):
             try:
                 resend.Emails.send(build_penalty_email(user.email))
             except Exception as mail_err:
-                print(f"Failed to send penalty email to {user.email}: {mail_err}")
+                logger.error(f"Failed to send penalty email to {user.email}: {mail_err}")
     except InputException as e:
         if "Markets are closed right now." in str(e):
             try:
@@ -268,36 +272,36 @@ def execute_zerodha_penalty(user, db: Session):
                     product=kite_client.PRODUCT_CNC,
                     validity=kite_client.VALIDITY_DAY,
                 )
-                print(f"Penalty AMO order placed for user {user.id}. Order ID: {order_id}")
+                logger.info(f"Penalty AMO order placed for user {user.id}. Order ID: {order_id}")
                 if user.email and getattr(user, "email_notifications", 1):
                     try:
                         resend.Emails.send(build_penalty_email(user.email))
                     except Exception as mail_err:
-                        print(f"Failed to send penalty email to {user.email}: {mail_err}")
+                        logger.error(f"Failed to send penalty email to {user.email}: {mail_err}")
             except Exception as ex:
-                print(f"Failed to place penalty AMO order for user {user.id}: {ex}")
+                logger.error(f"Failed to place penalty AMO order for user {user.id}: {ex}")
     except Exception as e:
-        print(f"Failed to place penalty order for user {user.id}: {e}")
+        logger.error(f"Failed to place penalty order for user {user.id}: {e}")
 
 def daily_reset(db: Session):
-    print("Performing daily reset...")
+    logger.info("Performing daily reset...")
     db.query(UserStat).update({UserStat.powerups_used_today: 0})
     db.commit()
 
 def send_nudge_reminders(db: Session):
-    print("Running pre-penalty nudges...")
+    logger.info("Running pre-penalty nudges...")
     users = db.query(User).all()
     for user in users:
         try:
             # Check if they solved today
             if not is_leetcode_solved_today(username=user.leetcode_username, session=user.leetcode_session):
                 if user.email and getattr(user, "email_notifications", 1):
-                    print(f"Nudging user {user.id} ({user.email})")
+                    logger.info(f"Nudging user {user.id} ({user.email})")
                     resend.Emails.send(build_nudge_email(user.email))
                 else:
-                    print(f"User {user.id} has no email configured, skipping nudge.")
+                    logger.info(f"User {user.id} has no email configured, skipping nudge.")
         except Exception as e:
-            print(f"Error nudging user {user.id}: {e}")
+            logger.error(f"Error nudging user {user.id}: {e}")
 
 
 def schedule_daily_check():
@@ -317,7 +321,7 @@ def schedule_daily_check():
                 elif current_time == "00:00": # Reset at Midnight
                     daily_reset(db)
             except Exception as e:
-                print(f"Error executing scheduled job at {current_time}: {e}")
+                logger.error(f"Error executing scheduled job at {current_time}: {e}")
             finally:
                 db.close()
 
