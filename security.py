@@ -1,4 +1,6 @@
+import hashlib
 import os
+
 from cryptography.fernet import Fernet
 from dotenv import load_dotenv
 
@@ -15,3 +17,13 @@ def encrypt_token(token: str) -> str:
 
 def decrypt_token(encrypted_token: str) -> str:
     return cipher.decrypt(encrypted_token.encode()).decode()
+
+
+def hash_session_token(token: str) -> str:
+    """SHA-256 hex digest of a session token for storage at rest.
+
+    The raw token only ever lives in the user's cookie; the database keeps
+    this digest, so a database leak does not expose live sessions. A hex
+    digest is 64 chars and fits the existing CHAR(64) column unchanged.
+    """
+    return hashlib.sha256(token.encode()).hexdigest()
